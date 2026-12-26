@@ -2,7 +2,7 @@ name: Mesures du capteur d'air
 
 on:
   schedule:
-    - cron: "17 * * * *" # toutes les heures (GitHub peut retarder le départ)
+    - cron: "50 * * * *" # toutes les heures, à la minute 50 (GitHub peut retarder ou sauter un départ)
   workflow_dispatch:
 
 permissions:
