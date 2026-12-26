@@ -1,0 +1,218 @@
+<section id="capteur" style="padding-top: 0;">
+  <div class="container">
+    <div class="row">
+      <div class="col-lg-8 col-lg-offset-2" data-url="{{ site.capteur_data_url }}" id="capteur-bloc">
+        <h3 class="text-center">Notre capteur</h3>
+        <p style="text-align: justify;">À la suite de notre adhésion, avec l'aide de FNE 13, nous avons pu obtenir de nouveau un capteur, qui a été mis en place en décembre 2026. Il permet d'avoir une vision sur la qualité de l'air en temps réel. Les résultats sont visibles ci-dessous.</p>
+        <p style="text-align: justify;">Le capteur est installé dans un jardin du chemin de la Haute Bédoule, à Septèmes-les-Vallons, à environ 50 mètres de l'autoroute A51, en surplomb de celle-ci.</p>
+        <div id="capteur-bilan" hidden>
+          <h4 class="text-center">L'air est-il pollué&nbsp;?</h4>
+          <div class="capteur-verdict"></div>
+          <p class="capteur-titre-jours"><strong>PM2,5 jour par jour</strong> (particules les plus fines réglementées), en µg/m³</p>
+          <div class="capteur-jours"></div>
+          <p class="capteur-lecture-jour" aria-live="polite">Touchez ou survolez une barre pour lire la valeur.</p>
+          <p><small>Sources : <a href="https://eur-lex.europa.eu/eli/dir/2024/2881/oj/fra">directive européenne 2024/2881</a> et lignes directrices de l'<a href="https://www.who.int/publications/i/item/9789240034228">OMS (2021)</a>. Les limites légales portent sur une année entière&nbsp;: 30 jours ne donnent qu'une indication. Un microcapteur ne remplace pas une station officielle, seule à faire foi. Ce capteur ne mesure pas le dioxyde d'azote (NO₂), un polluant majeur du trafic routier.</small></p>
+        </div>
+        <h4 class="text-center">En direct</h4>
+        <p class="text-center" id="capteur-etat" role="status">Chargement des mesures…</p>
+        <div id="capteur-contenu" hidden>
+          <div class="capteur-valeurs"></div>
+          <p class="capteur-lecture" aria-live="polite"></p>
+          <h4 class="text-center">Données des dernières 24 heures</h4>
+          <div class="capteur-graphe"></div>
+          <details>
+            <summary class="btn btn-outline capteur-bouton"><span class="capteur-ferme">Voir en tableau</span><span class="capteur-ouvert">Masquer le tableau</span> <span class="capteur-fleche" aria-hidden="true">▾</span></summary>
+            <div class="table-responsive">
+              <table class="table table-condensed">
+                <thead><tr><th>Heure</th><th>PM1</th><th>PM2,5</th><th>PM10</th></tr></thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </details>
+        </div>
+        <p><small>Moyennes horaires en µg/m³, actualisées environ toutes les heures. Source : <a href="https://aircarto.fr/">AirCarto</a>.</small></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<style>
+  .capteur-valeurs { display: flex; gap: 12px; justify-content: center; }
+  .capteur-valeurs div { flex: 1; border: 1px solid #ddd; border-top: 4px solid; border-radius: 4px; padding: 10px; text-align: center; }
+  .capteur-valeurs b { display: block; font-size: 2em; }
+  .capteur-lecture { text-align: center; margin: 14px 0 4px; min-height: 1.5em; }
+  .capteur-graphe svg { display: block; width: 100%; height: auto; touch-action: pan-y; }
+  .capteur-verdict { border: 1px solid #ddd; border-left: 8px solid #999; border-radius: 4px; padding: 14px 16px; margin-bottom: 18px; }
+  .capteur-verdict strong { font-size: 1.25em; }
+  .capteur-verdict p { margin: 8px 0 0; }
+  .capteur-jours svg { display: block; width: 100%; height: auto; }
+  .capteur-lecture-jour { text-align: center; }
+  .capteur-jours text, .capteur-graphe text { font-size: 12px; fill: #555; }
+  #capteur details { text-align: center; margin: 16px 0; }
+  #capteur details table { text-align: left; margin-top: 12px; }
+  /* Couleurs et forme : .btn-outline, comme les autres boutons du site. */
+  #capteur h3 { margin: 40px 0 28px; }
+  #capteur h4 { margin: 48px 0 24px; }
+  .capteur-bouton { display: inline-block; list-style: none; cursor: pointer; font-size: 15px; white-space: normal; }
+  .capteur-bouton::-webkit-details-marker { display: none; }
+  .capteur-fleche { display: inline-block; margin-left: 4px; }
+  details[open] .capteur-fleche { transform: rotate(180deg); }
+  details[open] .capteur-ferme, details:not([open]) .capteur-ouvert { display: none; }
+</style>
+
+<script>
+(function () {
+  var bloc = document.getElementById('capteur-bloc');
+  var etat = document.getElementById('capteur-etat');
+  var series = [
+    { key: 'pm1', label: 'PM1', color: '#2a78d6' },
+    { key: 'pm25', label: 'PM2,5', color: '#eb6834' },
+    { key: 'pm10', label: 'PM10', color: '#1baf7a' }
+  ];
+  var heure = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', hour: '2-digit', minute: '2-digit' });
+  var jour = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+
+  function fmt(v) { return v === null ? '–' : v.toLocaleString('fr-FR', { maximumFractionDigits: 1 }); }
+
+  function el(tag, attrs, parent, text) {
+    var svg = /^(svg|path|line|text|circle)$/.test(tag);
+    var node = svg ? document.createElementNS('http://www.w3.org/2000/svg', tag) : document.createElement(tag);
+    for (var k in attrs) node.setAttribute(k, attrs[k]);
+    if (text !== undefined) node.textContent = text;
+    if (parent) parent.appendChild(node);
+    return node;
+  }
+
+  function moyenne(days, key) {
+    return days.reduce(function (sum, d) { return sum + d[key]; }, 0) / days.length;
+  }
+
+  function bilan(days) {
+    if (!days || !days.length) return;
+    var pm25 = moyenne(days, 'pm25'), pm10 = moyenne(days, 'pm10');
+    function audessus(key, seuil) { return days.filter(function (d) { return d[key] > seuil; }).length; }
+    function jours(n) { return n + (n > 1 ? ' jours' : ' jour'); }
+    // Limites actuelles : PM2,5 25 et PM10 40 par an ; PM10 50 par jour, 35 jours par an au plus.
+    var illegal = pm25 > 25 || pm10 > 40 || audessus('pm10', 50) > 35;
+    var sain = pm25 <= 5 && pm10 <= 15 && audessus('pm25', 15) === 0 && audessus('pm10', 45) === 0;
+    var titre = illegal ? 'Particules fines : oui, les limites légales sont dépassées.'
+      : sain ? 'Particules fines : non, la loi et les conseils de l’OMS sont respectés.'
+      : 'Particules fines : au regard de la loi actuelle, non. Pour la santé, pas tout à fait.';
+    var detail = 'Sur les 30 derniers jours, la moyenne de PM2,5 est de ' + fmt(pm25) + ' µg/m³ (limite légale : 25 ; conseil de l’OMS : 5). La moyenne journalière conseillée par l’OMS (15) a été dépassée ' + jours(audessus('pm25', 15)) + ' sur les ' + days.length + ' jours mesurés.';
+    var verdict = bloc.querySelector('.capteur-verdict');
+    verdict.style.borderLeftColor = illegal ? '#c62828' : sain ? '#2e7d32' : '#e69500';
+    el('strong', {}, verdict, titre);
+    el('p', {}, verdict, detail);
+
+    document.getElementById('capteur-bilan').hidden = false;
+    barres(days);
+  }
+
+  function barres(days) {
+    var zone = bloc.querySelector('.capteur-jours');
+    var W = zone.clientWidth || 700, H = 220, L = 30, R = 4, T = 10, B = 24;
+    var max = Math.ceil(Math.max.apply(null, days.map(function (d) { return d.pm25; }).concat(28)) / 10) * 10;
+    function y(v) { return H - B - v / max * (H - T - B); }
+    var pas = (W - L - R) / days.length;
+    var court = new Intl.DateTimeFormat('fr-FR', { timeZone: 'UTC', day: 'numeric', month: 'short' });
+    var svg = el('svg', { viewBox: '0 0 ' + W + ' ' + H, role: 'img', 'aria-label': 'Moyenne journalière des PM2,5 comparée aux seuils de 15 et 25 µg/m³' }, zone);
+    [0, max].forEach(function (v) { el('text', { x: L - 6, y: y(v) + 4, 'text-anchor': 'end' }, svg, fmt(v)); });
+    el('line', { x1: L, x2: W - R, y1: y(0), y2: y(0), stroke: '#ccc' }, svg);
+    var lecture = bloc.querySelector('.capteur-lecture-jour');
+    days.forEach(function (d, i) {
+      var couleur = d.pm25 > 25 ? '#c62828' : d.pm25 > 15 ? '#e69500' : '#5b8db8';
+      var x = L + i * pas;
+      el('path', { d: 'M' + (x + pas * 0.15) + ' ' + y(0) + 'V' + y(d.pm25) + 'h' + pas * 0.7 + 'V' + y(0) + 'Z', fill: couleur }, svg);
+      var cible = el('path', { d: 'M' + x + ' ' + T + 'h' + pas + 'V' + (H - B) + 'h' + -pas + 'Z', fill: 'transparent' }, svg);
+      function lire() { lecture.textContent = court.format(Date.parse(d.date)) + ' : ' + fmt(d.pm25) + ' µg/m³'; }
+      cible.addEventListener('pointerenter', lire);
+      cible.addEventListener('click', lire);
+    });
+    [[15, 'OMS : 15 µg/m³', '#e69500', '#8a5a00'], [25, 'Loi en 2030 : 25 µg/m³', '#c62828', '#c62828']].forEach(function (s) {
+      el('line', { x1: L, x2: W - R, y1: y(s[0]), y2: y(s[0]), stroke: s[2], 'stroke-width': 2, 'stroke-dasharray': '6 4' }, svg);
+      el('text', { x: L + 4, y: y(s[0]) - 5, style: 'fill:' + s[3] + ';font-weight:700' }, svg, s[1]);
+    });
+    el('text', { x: L, y: H - 6 }, svg, court.format(Date.parse(days[0].date)));
+    el('text', { x: W - R, y: H - 6, 'text-anchor': 'end' }, svg, court.format(Date.parse(days[days.length - 1].date)));
+  }
+
+  function graphe(points) {
+    // Largeur réelle du bloc, pour que le texte reste lisible sur téléphone.
+    var W = bloc.querySelector('.capteur-graphe').clientWidth || 700, H = 260, L = 36, R = 10, T = 10, B = 24;
+    var start = points[0].t, span = Math.max(points[points.length - 1].t - start, 1);
+    var max = 10;
+    points.forEach(function (p) { series.forEach(function (s) { if (p[s.key] > max) max = p[s.key]; }); });
+    max = Math.ceil(max / 10) * 10;
+    function x(t) { return L + (t - start) / span * (W - L - R); }
+    function y(v) { return H - B - v / max * (H - T - B); }
+
+    var svg = el('svg', { viewBox: '0 0 ' + W + ' ' + H, role: 'img', 'aria-label': 'Évolution des particules PM1, PM2,5 et PM10 sur 24 heures' }, bloc.querySelector('.capteur-graphe'));
+    [0, max / 2, max].forEach(function (v) {
+      el('line', { x1: L, x2: W - R, y1: y(v), y2: y(v), stroke: '#e3e3e3' }, svg);
+      el('text', { x: L - 6, y: y(v) + 4, 'text-anchor': 'end' }, svg, fmt(v));
+    });
+    // Repères sur les heures rondes, toutes les 6 heures.
+    for (var t = Math.ceil(start / 3600000) * 3600000; t <= start + span; t += 3600000) {
+      if (parseInt(heure.format(t), 10) % 6 === 0) {
+        el('text', { x: x(t), y: H - 6, 'text-anchor': 'middle' }, svg, heure.format(t));
+      }
+    }
+    series.forEach(function (s) {
+      var d = '', previous = null;
+      points.forEach(function (p) {
+        if (p[s.key] === null) { previous = null; return; }
+        // Un trou de plus de 90 minutes n'est pas relié.
+        d += (previous !== null && p.t - previous < 5400000 ? 'L' : 'M') + x(p.t).toFixed(1) + ' ' + y(p[s.key]).toFixed(1);
+        previous = p.t;
+      });
+      el('path', { d: d, fill: 'none', stroke: s.color, 'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }, svg);
+    });
+
+    var curseur = el('line', { y1: T, y2: H - B, stroke: '#888', visibility: 'hidden' }, svg);
+    var lecture = bloc.querySelector('.capteur-lecture');
+    svg.addEventListener('pointermove', function (e) {
+      var box = svg.getBoundingClientRect();
+      var px = (e.clientX - box.left) / box.width * W;
+      var p = points.reduce(function (a, b) { return Math.abs(x(b.t) - px) < Math.abs(x(a.t) - px) ? b : a; });
+      curseur.setAttribute('x1', x(p.t));
+      curseur.setAttribute('x2', x(p.t));
+      curseur.setAttribute('visibility', 'visible');
+      lecture.textContent = jour.format(p.t) + ' : ' + series.map(function (s) { return s.label + ' ' + fmt(p[s.key]); }).join(' · ');
+    });
+    svg.addEventListener('pointerleave', function () {
+      curseur.setAttribute('visibility', 'hidden');
+      lecture.textContent = '';
+    });
+  }
+
+  // Le paramètre évite de garder en cache une version vieille de plus de 5 minutes.
+  fetch(bloc.dataset.url + '?v=' + Math.floor(Date.now() / 300000))
+    .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then(function (data) {
+      bilan(data.days);
+      var points = data.measures.map(function (m) {
+        return { t: Date.parse(m.time), pm1: m.pm1, pm25: m.pm25, pm10: m.pm10 };
+      }).sort(function (a, b) { return a.t - b.t; });
+      if (!points.length) {
+        etat.textContent = 'Le capteur n’a transmis aucune mesure ces dernières 24 heures.';
+        return;
+      }
+      var last = points[points.length - 1];
+      etat.textContent = 'Dernière mesure : ' + jour.format(last.t)
+        + (Date.now() - last.t > 3 * 3600000 ? '. Attention, les données ne sont plus à jour.' : '.');
+      series.forEach(function (s) {
+        var carte = el('div', { style: 'border-top-color:' + s.color }, bloc.querySelector('.capteur-valeurs'), s.label);
+        el('b', {}, carte, fmt(last[s.key]));
+        el('small', {}, carte, 'µg/m³');
+      });
+      points.slice().reverse().forEach(function (p) {
+        var tr = el('tr', {}, bloc.querySelector('details tbody'));
+        el('td', {}, tr, jour.format(p.t));
+        series.forEach(function (s) { el('td', {}, tr, fmt(p[s.key])); });
+      });
+      document.getElementById('capteur-contenu').hidden = false;
+      graphe(points);
+    })
+    .catch(function () { etat.textContent = 'Les mesures sont momentanément indisponibles.'; });
+})();
+</script>
