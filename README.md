@@ -22,3 +22,11 @@
     button_name: Lire le compte-rendu
     doclink: "doc/forum_associations_2022.pdf"
     meta: "noindex"
+
+## Capteur d'air NebuleAir 144
+
+La page « Qualité de l'air » affiche les mesures des dernières 24 h et les compare aux limites de qualité de l'air (`_includes/capteur-air.html`). L'analyse porte sur les 30 derniers jours terminés (`WINDOW_DAYS` dans `scripts/fetch_capteur.py`), sans remonter avant le 1er décembre 2026 (`INSTALLED`) ; les seuils sont à mettre à jour dans la page en 2030.
+
+ - L'action GitHub `.github/workflows/capteur-air.yml` exécute `scripts/fetch_capteur.py` toutes les heures et publie le résultat sur la branche `donnees-capteur` (réécrite à chaque fois, ne pas y travailler).
+ - Elle ne se planifie qu'une fois présente sur `master`. Premier lancement : onglet **Actions** > **Mesures du capteur d'air** > **Run workflow**.
+ - GitHub désactive les actions planifiées d'un dépôt public sans activité depuis 60 jours ; il faut alors la réactiver dans l'onglet **Actions**.

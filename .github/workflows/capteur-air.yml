@@ -1,0 +1,35 @@
+name: Mesures du capteur d'air
+
+on:
+  schedule:
+    - cron: "17 * * * *" # toutes les heures (GitHub peut retarder le départ)
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: capteur-air
+
+jobs:
+  publier:
+    if: github.repository == 'chutt/chutt.github.io'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Récupérer les mesures
+        run: python3 scripts/fetch_capteur.py "$RUNNER_TEMP/nebuleair-144.json"
+      # Branche à un seul commit, réécrite à chaque fois : ni historique qui
+      # grossit, ni reconstruction du site à chaque mesure.
+      - name: Publier sur la branche donnees-capteur
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir "$RUNNER_TEMP/data" && cd "$RUNNER_TEMP/data"
+          cp ../nebuleair-144.json .
+          git init -q -b donnees-capteur
+          git add nebuleair-144.json
+          git -c user.name="github-actions[bot]" \
+              -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+              commit -q -m "Mesures du capteur"
+          git push -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}" donnees-capteur

@@ -64,3 +64,10 @@ defaults:
 
 plugins:
   - jekyll-redirect-from
+
+# Mesures du capteur d'air, publiées par .github/workflows/capteur-air.yml
+capteur_data_url: https://raw.githubusercontent.com/chutt/chutt.github.io/donnees-capteur/nebuleair-144.json
+
+exclude:
+  - scripts
+  - AGENTS.md
